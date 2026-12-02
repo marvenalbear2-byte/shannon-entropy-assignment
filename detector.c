@@ -148,3 +148,37 @@ size_t scan_dir(const char *dir, double threshold,
 
     return count;
 }
+
+/* Bonus: suspicious directory activity heuristic */
+static int is_suspicious_directory(const char *dir)
+{
+    DIR *d = opendir(dir);
+    if (d == NULL)
+        return 0;
+
+    struct dirent *entry;
+    struct stat st;
+    char path[4096];
+    int suspicious = 0;
+
+    while ((entry = readdir(d)) != NULL) {
+        if (entry->d_name[0] == '.')
+            continue;
+
+        int n = snprintf(path, sizeof(path), "%s/%s",
+                         dir, entry->d_name);
+
+        if (n < 0 || (size_t)n >= sizeof(path))
+            continue;
+
+        if (lstat(path, &st) != 0 || !S_ISREG(st.st_mode))
+            continue;
+
+        if (looks_encrypted(path, 7.0) == 1)
+            suspicious++;
+    }
+
+    closedir(d);
+
+    return suspicious >= 5;
+}
